@@ -135,13 +135,23 @@ dl() {  # dl <url> <outfile> <理论大小GB>
 dl "$MS/gongjy/minimind_dataset/repo?Revision=master&FilePath=pretrain_t2t.jsonl" \
    "$RAW/pretrain_t2t.jsonl" 7.89
 
-# SkyPile 4 片（hf-mirror 慢，32 路约 2.2MB/s，每片 350MB ≈ 3 分钟）
-for i in 0000 0001 0002 0003; do
+# SkyPile 10 片（每片 350MB）。实测合格率 91.6%、均长 1044 字、0.3343 字/字节。
+# 权重 30% 需 10.8 亿字 -> 需 8.8 片，下 10 片得 11.7 亿字才够配额。
+# hf-mirror 32 路约 2.2MB/s，每片 160s -> 合计约 27min。
+for i in 0000 0001 0002 0003 0004 0005 0006 0007 0008 0009; do
     dl "https://hf-mirror.com/datasets/Skywork/SkyPile-150B/resolve/main/data/2020-40_zh_head_${i}.jsonl" \
        "$RAW/skypile_${i}.jsonl" 0.35
 done
 
-# CCI3-HQ 2 片（每片 1GB，ModelScope 快）
+# CCI3-HQ 2 片（每片 1GB，ModelScope 40-47MB/s -> 约 1min）
+# 实测合格率 94.0%、均长 2227 字、0.3330 字/字节 -> 6.66 亿字，超 10% 配额（3.6亿）充裕
+for i in 000000 000001; do
+    dl "$MS/BAAI/CCI3-HQ/repo?Revision=master&FilePath=data%2Fpart_${i}.jsonl" \
+       "$RAW/cci3_${i#00000}.jsonl" 1.0
+done
+
+# CCI3-HQ 2 片（每片 1GB，ModelScope 40-47MB/s -> 约 1min）
+# 实测合格率 94.0%、均长 2227 字、0.3330 字/字节 -> 6.66 亿字，超 10% 配额（3.6亿）充裕
 for i in 000000 000001; do
     dl "$MS/BAAI/CCI3-HQ/repo?Revision=master&FilePath=data%2Fpart_${i}.jsonl" \
        "$RAW/cci3_${i#00000}.jsonl" 1.0
@@ -188,8 +198,11 @@ BIN="$WORK/bin/pretrain_train.bin"
 if [ -s "$BIN" ]; then
     log "  已有 $(du -h "$BIN" | cut -f1)，跳过"
 else
-    python3 build_dataset.py --mode pretrain --tokenizer "$TOK" --src "$TXT" \
-        --out-dir "$WORK/bin" --val-ratio 0.005 2>&1 | tail -12 | tee -a "$LOG"
+    # 并行编码。单进程 build_dataset 约 9.7e5 tok/s，18 亿 token 要 31min；
+    # 4 进程提到约 4x，压到 8min。产物文件名与 build_dataset 完全一致。
+    NW=$(python3 -c "import os;print(max(2,min(8,os.cpu_count() or 4)))")
+    python3 encode_parallel.py --tokenizer "$TOK" --src "$TXT" --out-dir "$WORK/bin" \
+        --workers "$NW" --val-ratio 0.005 2>&1 | tail -12 | tee -a "$LOG"
 fi
 [ -s "$BIN" ] || { log "[FATAL] bin 未生成 —— build_dataset 静默失败的经典症状"; exit 1; }
 [ -s "$WORK/bin/pretrain_val.bin" ] || { log "[FATAL] val.bin 未生成"; exit 1; }
