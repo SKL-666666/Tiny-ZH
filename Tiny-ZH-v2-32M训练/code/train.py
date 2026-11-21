@@ -35,7 +35,17 @@ def pick_dtype(dev, pref="auto"):
     if pref != "auto":
         return {"bf16": torch.bfloat16, "fp16": torch.float16, "fp32": torch.float32}[pref]
     if dev.type == "cuda":
-        return torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        # 不要信 is_bf16_supported()：V100(sm70) 上它返回 True，但硬件不支持，
+        # torch 走软件模拟路径 —— 实测 bf16 7.55 TFLOPS，fp16 49.03 TFLOPS，
+        # 整模型 bf16 818.9ms/step vs fp16 227.5ms/step，慢 3.6 倍。
+        # 判据用 compute capability：bf16 是 sm80(Ampere) 起才有的原生指令。
+        try:
+            major, _minor = torch.cuda.get_device_capability(0)
+        except Exception:
+            major = 0
+        if major >= 8 and torch.cuda.is_bf16_supported():
+            return torch.bfloat16
+        return torch.float16
     return torch.float32
 
 

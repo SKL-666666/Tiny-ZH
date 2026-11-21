@@ -44,8 +44,31 @@ from tokenizers import Tokenizer
 
 tok_path, txt_path, off, end, out_path = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 tok = Tokenizer.from_file(tok_path)
-enc = tok.encode
+enc_batch = tok.encode_batch
+# 全程只开一个二进制句柄，按字节 append。
+# 老代码用 np.asarray(buf).tofile(out_path)：tofile 是**覆写**不是追加，
+# 每次攒满 400 万 token 落盘都把前面覆盖掉 —— 21 亿字只产出 0.65 亿 token（只剩 4.5%）。
+out_f = open(out_path, "wb", buffering=1 << 22)
 buf = []
+n_tok = 0
+BATCH = 2000
+lines = []
+
+def flush_lines():
+    global buf, n_tok, lines
+    if not lines:
+        return
+    for e in enc_batch(lines, add_special_tokens=False):
+        ids = e.ids
+        if ids:
+            buf.extend(ids)
+            buf.append(3)     # EOS
+    lines = []
+    if len(buf) >= 4_000_000:
+        out_f.write(np.asarray(buf, dtype=np.uint16).tobytes())
+        n_tok += len(buf)
+        buf = []
+
 with open(txt_path, "rb") as f:
     f.seek(off)
     if off > 0:
@@ -57,15 +80,15 @@ with open(txt_path, "rb") as f:
         line = raw.decode("utf-8", "ignore").strip()
         if not line:
             continue
-        ids = enc(line).ids
-        if ids:
-            buf.extend(ids)
-            buf.append(3)     # EOS
-        if len(buf) >= 4_000_000:   # 流式落盘，别攒满内存
-            np.asarray(buf, dtype=np.uint16).tofile(out_path)
-            buf = []
+        lines.append(line)
+        if len(lines) >= BATCH:
+            flush_lines()
+    flush_lines()
 if buf:
-    np.asarray(buf, dtype=np.uint16).tofile(out_path)
+    out_f.write(np.asarray(buf, dtype=np.uint16).tobytes())
+    n_tok += len(buf)
+out_f.close()
+print(json.dumps({"tokens": n_tok}))
 '''
 
 

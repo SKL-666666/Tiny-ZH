@@ -162,4 +162,13 @@ hidden=512, layers=9, heads=8, kv=4, FFN=1664, seq=1024
 | 传输 | tailscale 用户态（0.05MB/s，只做控制通道）；大文件走 GitHub/HF |
 | 数据下载 | 魔搭内网 **40-47MB/s**；hf-mirror 单连接 150KB/s，32 路并发 2.2MB/s |
 
+### 接入与踩坑文档
+
+| 需要什么 | 看哪里 |
+|---|---|
+| 连不上机器 / 没有 SSH / 没有 sudo | [ssh-playbook.md](ssh-playbook.md) |
+| E3.1 单日实战的全部试错记录 | [trial-and-error-2026-11-21.md](trial-and-error-2026-11-21.md) |
+| 历史坑清单（按严重度） | [lessons.md](lessons.md) |
+| 环境与命令速查 | [infrastructure.md](infrastructure.md) |
+
 详见 [infrastructure.md](infrastructure.md)

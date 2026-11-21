@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 # Tiny-ZH-33.37M 一键训练（V100 16GB，8 小时窗口）
 #
 # 为什么是 16GB 而不是 32GB
@@ -34,7 +34,14 @@
 set -u
 
 HOURS=${HOURS:-8}
-WORK=${WORK:-/mnt/workspace/tiny-zh-32m}
+# WORK 自动探测：百度 AI Studio 是 /home/aistudio/work，AutoDL 是 /root/autodl-tmp，
+# 老脚本写死的 /mnt/workspace 是阿里 PAI 的路径，这两家都没有。
+if [ -z "${WORK:-}" ]; then
+    for c in /mnt/workspace /home/aistudio/work /root/autodl-tmp /root /workspace; do
+        if [ -d "$c" ] && [ -w "$c" ]; then WORK="$c/tiny-zh-32m"; break; fi
+    done
+fi
+WORK=${WORK:-$PWD/tiny-zh-32m}
 CODE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 mkdir -p "$WORK"/{logs,bin,tokenizer,out/pretrain,out/sft,data/raw}
@@ -191,7 +198,7 @@ if [ -f "$TXT" ] && [ -f "$WORK/data/pretrain_meta.json" ]; then
     log "  已有 $(python3 -c "import os;print(f'{os.path.getsize(\"$TXT\")/1e9:.2f}')")GB，跳过"
 else
     python3 prepare_32m.py --raw-dir "$RAW" --out "$TXT" \
-        --meta "$WORK/data/pretrain_meta.json" --target-chars 1600000000 \
+        --meta "$WORK/data/pretrain_meta.json" --target-chars 2800000000 \
         2>&1 | tail -30 | tee -a "$LOG"
 fi
 [ -s "$TXT" ] || { log "[FATAL] 清洗产物为空"; exit 1; }
@@ -262,8 +269,9 @@ log "  预算 $((BUDGET/60))min（预留 $((RESERVE/60))min 给 SFT/导出）"
 
 python3 train.py --mode pretrain --data "$WORK/bin" --out "$WORK/out/pretrain" \
     --seq-len 768 --micro-batch 32 --grad-accum 2 --lr 8e-4 \
+    --dtype fp16 \
     --time-budget "$BUDGET" --probe-steps 30 \
-    --save-every 500 --log-every 50 $RESUME 2>&1 | tee -a "$LOG"
+    --save-every 400 --log-every 50 $RESUME 2>&1 | tee -a "$LOG"
 
 log "  预训练结束，剩余 $(mins)min"
 
