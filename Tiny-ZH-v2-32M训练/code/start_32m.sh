@@ -130,17 +130,18 @@ dl() {  # dl <url> <outfile> <理论大小GB>
     fi
 }
 
-# pretrain_t2t：只要前 2.4GB（全量 7.89GB，2.4GB 已够 6 亿字配额，省 20 分钟）
+# pretrain_t2t：下全量 7.89GB。ModelScope 内网 40-47MB/s -> 约 3.5 分钟。
+# 不要只取 head：文件有排序，截头会让语料分布偏移。
 dl "$MS/gongjy/minimind_dataset/repo?Revision=master&FilePath=pretrain_t2t.jsonl" \
-   "$RAW/pretrain_t2t_head.jsonl" 2.4
+   "$RAW/pretrain_t2t.jsonl" 7.89
 
-# SkyPile 4 片（每片约 0.5 亿字，比计划的 3 片多 1 片，留余量）
+# SkyPile 4 片（hf-mirror 慢，32 路约 2.2MB/s，每片 350MB ≈ 3 分钟）
 for i in 0000 0001 0002 0003; do
     dl "https://hf-mirror.com/datasets/Skywork/SkyPile-150B/resolve/main/data/2020-40_zh_head_${i}.jsonl" \
        "$RAW/skypile_${i}.jsonl" 0.35
 done
 
-# CCI3-HQ 2 片
+# CCI3-HQ 2 片（每片 1GB，ModelScope 快）
 for i in 000000 000001; do
     dl "$MS/BAAI/CCI3-HQ/repo?Revision=master&FilePath=data%2Fpart_${i}.jsonl" \
        "$RAW/cci3_${i#00000}.jsonl" 1.0
@@ -155,7 +156,7 @@ if [ -f "$TOK" ]; then
     log "  已存在，跳过"
 else
     # 直接喂三源混合体，--max-lines 控制规模（约 30 万行 ≈ 1 亿字，够 6400 词表）
-    python3 train_tokenizer.py --data "$RAW"/pretrain_t2t_head.jsonl "$RAW"/skypile_*.jsonl \
+    python3 train_tokenizer.py --data "$RAW"/pretrain_t2t.jsonl "$RAW"/skypile_*.jsonl \
         --max-lines 300000 --out "$WORK/tokenizer" --vocab-size 6400 \
         2>&1 | tail -10 | tee -a "$LOG"
 fi
@@ -175,7 +176,7 @@ if [ -f "$TXT" ] && [ -f "$WORK/data/pretrain_meta.json" ]; then
     log "  已有 $(python3 -c "import os;print(f'{os.path.getsize(\"$TXT\")/1e9:.2f}')")GB，跳过"
 else
     python3 prepare_32m.py --raw-dir "$RAW" --out "$TXT" \
-        --meta "$WORK/data/pretrain_meta.json" --target-chars 1050000000 \
+        --meta "$WORK/data/pretrain_meta.json" --target-chars 1600000000 \
         2>&1 | tail -30 | tee -a "$LOG"
 fi
 [ -s "$TXT" ] || { log "[FATAL] 清洗产物为空"; exit 1; }
@@ -237,6 +238,9 @@ if [ "${SKIP_SFT:-0}" = "1" ]; then RESERVE=300; else RESERVE=2700; fi
 BUDGET=$(( $(remain) - RESERVE ))
 [ "$BUDGET" -lt 1800 ] && { log "[WARN] 只剩 $((BUDGET/60))min 给预训练"; }
 log "  预算 $((BUDGET/60))min（预留 $((RESERVE/60))min 给 SFT/导出）"
+# 8h 窗口下 33.37M @ seq768/bs32/accum2 约 90k tok/s
+# -> 约 16.6-20.8 亿 token，是 33.37M 参数的 26-32 倍。
+# 数据侧已备 16 亿字（约 11 亿 token），训练侧按时间预算跑满即可。
 
 python3 train.py --mode pretrain --data "$WORK/bin" --out "$WORK/out/pretrain" \
     --seq-len 768 --micro-batch 32 --grad-accum 2 --lr 8e-4 \

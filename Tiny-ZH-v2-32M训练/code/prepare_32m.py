@@ -386,6 +386,7 @@ def main():
                 top = ", ".join(f"{k}={v:,}" for k, v in drop[n].most_common(3))
                 print(f"    {n:<14} {top}")
         print("  处理：多下几片 SkyPile（每片约 0.5 亿字）或 CCI3，或降 --target-chars")
+        print(f"  按实测 1.45 字/token 换算，当前约 {total_chars/1.45/1e8:.2f} 亿 token")
         print(f"  产物保留在 {a.out}（{total_chars/1e8:.3f} 亿字），可先用于冒烟测试")
         return 2
     return 0
