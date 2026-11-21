@@ -5,6 +5,23 @@
 
 ---
 
+## ⚠️ 先读这个
+
+# 👉 [**SSH 连接完全指南**](SSH-GUIDE.md) 👈
+
+**连不上机器、没有 SSH、没有 sudo、传不了文件——全在这里。**
+
+一整天实战总结，12 章 + 12 个失败案例。开机第一件事先跑这两条：
+
+```bash
+id -u                        # 0 = 有root，1000 = 无root（决定能不能用 Tailscale SSH）
+python3 -c "import torch; print(torch.cuda.get_device_capability())"   # (7,0) = V100，必须用 fp16
+```
+
+**这两个数字能省掉一次 40 分钟的排查和一次 3.6 倍的算力损失。**
+
+---
+
 ## 四个部分
 
 | 目录 | 内容 | 状态 | 得分 |
@@ -102,6 +119,7 @@ Tiny-ZH-v2-32M（33.37M，6.67 亿 token）
 
 ```
 Tiny-ZH/
+├── SSH-GUIDE.md                  ← ⚠️ 连接上不去先看这个
 ├── README.md                     ← 本文件
 ├── NOW.md                        当前进度
 ├── 模型微调（数学）/             LoRA 路线
