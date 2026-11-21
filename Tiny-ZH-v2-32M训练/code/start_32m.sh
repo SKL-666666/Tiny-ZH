@@ -135,16 +135,21 @@ dl() {  # dl <url> <outfile> <理论大小GB>
 dl "$MS/gongjy/minimind_dataset/repo?Revision=master&FilePath=pretrain_t2t.jsonl" \
    "$RAW/pretrain_t2t.jsonl" 7.89
 
-# SkyPile 10 片（每片 350MB）。实测合格率 91.6%、均长 1044 字、0.3343 字/字节。
-# 权重 30% 需 10.8 亿字 -> 需 8.8 片，下 10 片得 11.7 亿字才够配额。
-# hf-mirror 32 路约 2.2MB/s，每片 160s -> 合计约 27min。
+# SkyPile 10 片（每片 350MB）。实测合格率 91.6%、均长 1044 字。
+# 注意：ModelScope 没有 SkyPile 可用镜像（文件路径 404），只能走 hf-mirror。
+# 若百度侧连不上 hf-mirror，跳过即可：prepare_32m 会自动把权重归一化到
+# pretrain_t2t + CCI3（23.05+6.66=29.7 亿字 ≈ 19.6 亿 token，8h 需 19.2 亿，够）。
+SKY_OK=0
 for i in 0000 0001 0002 0003 0004 0005 0006 0007 0008 0009; do
-    dl "https://hf-mirror.com/datasets/Skywork/SkyPile-150B/resolve/main/data/2020-40_zh_head_${i}.jsonl" \
-       "$RAW/skypile_${i}.jsonl" 0.35
+    if dl "https://hf-mirror.com/datasets/Skywork/SkyPile-150B/resolve/main/data/2020-40_zh_head_${i}.jsonl" \
+          "$RAW/skypile_${i}.jsonl" 0.35; then
+        [ -s "$RAW/skypile_${i}.jsonl" ] && SKY_OK=$((SKY_OK+1))
+    fi
 done
+log "  SkyPile 成功 ${SKY_OK}/10 片"
 
 # CCI3-HQ 2 片（每片 1GB，ModelScope 40-47MB/s -> 约 1min）
-# 实测合格率 94.0%、均长 2227 字、0.3330 字/字节 -> 6.66 亿字，超 10% 配额（3.6亿）充裕
+# 实测合格率 94.0%、均长 2227 字、0.3330 字/字节 -> 6.66 亿字
 for i in 000000 000001; do
     dl "$MS/BAAI/CCI3-HQ/repo?Revision=master&FilePath=data%2Fpart_${i}.jsonl" \
        "$RAW/cci3_${i#00000}.jsonl" 1.0

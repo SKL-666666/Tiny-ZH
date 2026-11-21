@@ -259,10 +259,23 @@ def main():
 
     missing = [n for n, _, f, _ in plan if not f]
     if missing:
-        print(f"\n[FATAL] 缺数据源: {', '.join(missing)}")
-        print(f"  放到 {os.path.abspath(a.raw_dir)}/ 后重跑。下载命令见")
-        print("  Tiny-ZH-v2-32M训练/docs/01-详细计划.md 阶段 2")
-        return 1
+        # 不再直接 FATAL：只要「主力源 pretrain_t2t」在，缺 SkyPile 也能跑。
+        # 实测 pretrain_t2t 全量 23.05 亿字 + CCI3 6.66 亿字 = 19.6 亿 token，
+        # 8h 窗口只需 19.2 亿，所以 SkyPile 缺失只是损失多样性，不致命。
+        critical = [n for n in missing if n == "pretrain_t2t"]
+        if critical:
+            print(f"\n[FATAL] 主力源缺失: {', '.join(critical)}")
+            print(f"  必须把 pretrain_t2t.jsonl 放到 {os.path.abspath(a.raw_dir)}/")
+            return 1
+        print(f"\n[WARN] 缺次要源: {', '.join(missing)}")
+        print("  权重会重新归一化到现有源。备选：用 ModelScope 的 SkyPile 镜像，")
+        print("  或换成 data/raw 里其它 jsonl（改 SOURCES 的 patterns）。")
+        plan = [(n, c, f, s) for n, c, f, s in plan if f]
+        wsum = sum(c["weight"] for _n, c, _f, _s in plan)
+        for _n, c, _f, _s in plan:
+            c["weight"] = c["weight"] / wsum
+        print("  归一化后权重: " + ", ".join(
+            f"{n}={c['weight']*100:.0f}%" for n, c, _f, _s in plan))
 
     total_gb = sum(s for _, _, _, s in plan) / 1e9
     print(f"\n[计划] 源文件合计 {total_gb:.2f}GB，目标正文 {target/1e8:.2f} 亿字")
