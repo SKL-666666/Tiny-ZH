@@ -49,6 +49,12 @@ class PretrainDataset:
         self.data = np.memmap(path, dtype=np.uint16, mode="r")
         self.seq_len = seq_len
         self.rng = np.random.default_rng(seed)
+        # 语料短于一个窗口时 sample() 会 rng.integers(0, 负数) 报 high <= 0，
+        # 错误信息完全看不出真正原因。这里提前讲清楚。
+        if len(self.data) <= seq_len + 1:
+            raise ValueError(
+                f"语料太短：{os.path.basename(path)} 只有 {len(self.data):,} token，"
+                f"seq_len={seq_len} 至少要 {seq_len + 2:,}。要么降 --seq-len，要么补数据。")
 
     def __len__(self):
         return max(len(self.data) // self.seq_len, 1)
@@ -222,10 +228,13 @@ def main():
         不会出现半个。
         """
         tmp = path + ".tmp"
-        torch.save(obj, tmp)
-        # 确保数据真正写到存储，而不是停在页缓存里
-        with open(tmp, "rb") as f:
-            os.fsync(f.fileno())
+        # 必须自己持有**写**句柄来 fsync。老代码 torch.save 之后再 open(tmp,"rb")
+        # 拿到的是只读 fd：Linux 上 fsync 只读 fd 恰好成功，Windows 上直接
+        # OSError [Errno 9] Bad file descriptor —— 等于防护在 Windows 上完全失效。
+        with open(tmp, "wb") as f:
+            torch.save(obj, f)
+            f.flush()
+            os.fsync(f.fileno())   # 数据真正落盘，不停在页缓存
         os.replace(tmp, path)      # 原子替换
         # 父目录也要同步，保证 rename 本身持久化
         try:
@@ -324,7 +333,7 @@ def main():
             else:
                 loss = model(x, labels=y)["loss"] / tcfg.grad_accum
                 loss.backward()
-            acc += float(loss)   # loss 已 /grad_accum，累加 4 次正好是均值
+            acc += float(loss.detach())   # loss 已 /grad_accum，累加 4 次正好是均值
         if use_amp and dtype == torch.float16:
             scaler.unscale_(opt)
         torch.nn.utils.clip_grad_norm_(model.parameters(), tcfg.grad_clip)

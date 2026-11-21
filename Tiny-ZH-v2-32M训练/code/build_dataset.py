@@ -88,8 +88,12 @@ def build_pretrain(tok, src, out_dir, val_ratio=0.005, seed=42):
     meta = encode_file(tok, src, full, os.path.join(out_dir, "_full.json"))
 
     total = meta["tokens"]
-    n_val = max(int(total * val_ratio), 20000)
+    # n_val 不能超过总量的 5%，否则小语料下 split 变负、训练集切出 0 字节，
+    # 训练时直接 cannot mmap an empty file。老代码 min 20000 在小样本上会炸。
+    n_val = min(max(int(total * val_ratio), 20000), max(int(total * 0.05), 1))
     split = total - n_val
+    assert split > 0, f"语料太小：total={total} tokens，连验证集都切不出来"
+    print(f"[split] total={total:,}  train={split:,}  val={n_val:,}")
 
     arr = np.memmap(full, dtype=np.uint16, mode="r")
     train_path = os.path.join(out_dir, "pretrain_train.bin")
@@ -112,6 +116,9 @@ def build_pretrain(tok, src, out_dir, val_ratio=0.005, seed=42):
     with open(os.path.join(out_dir, "pretrain_meta.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
     print(f"[pretrain] train={split:,}  val={n_val:,}")
+    # 训练集为空是最隐蔽的失败：后面 train.py 只会报 cannot mmap an empty file
+    if split <= 0 or os.path.getsize(train_path) == 0:
+        raise RuntimeError(f"training split 为空（total={total}），语料不足，停止")
     return out
 
 
