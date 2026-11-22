@@ -1,8 +1,12 @@
 %%bash
 # ============================================================
 # Tiny-ZH 一键接入（方案 B：无 root 也能用）
-# 用法：整个粘进一个 %%bash 单元格
-# 流程：装 tailscale → 起 daemon → 登录（点链接）→ 部署 agent → 打印 IP
+#
+# 关键设计：登录放后台 + 轮询，不阻塞单元格
+#   昨天用 timeout 300 ./tailscale up 阻塞等待点击，
+#   一旦单元格超时，后面的 agent 部署和 IP 输出全部丢失。
+#
+# 流程：环境 → 装 tailscale → 起 daemon → 后台登录 → 部署 agent → 出 IP
 # ============================================================
 set -u
 W=/home/aistudio/work
@@ -11,20 +15,24 @@ DIR=$W/tailscale_${VER}_amd64
 S=$W/ts/tailscaled.sock
 mkdir -p $W/ts
 
-echo "════ 0. 环境 ════"
-whoami; id -u; hostname
-echo "（id -u 必须是 1000 才走这个方案；是 0 就改用 --ssh）"
+echo "════════ 0. 环境确认 ════════"
+whoami; echo "uid=$(id -u)"; hostname
+echo "（uid 必须是 1000 才走本方案；若为 0 应改用 --ssh）"
 
 echo ""
-echo "════ 1. 装 tailscale ════"
-if [ ! -x "$DIR/tailscale" ]; then
+echo "════════ 1. 安装 tailscale ════════"
+if [ -x "$DIR/tailscale" ]; then
+  echo "  已存在，跳过下载"
+else
   cd $W
   URL="https://pkgs.tailscale.com/stable/tailscale_${VER}_amd64.tgz"
-  if curl -fsSL --connect-timeout 10 --max-time 300 -o ts.tgz "$URL"; then
-    echo "单流下载成功"
+  echo "  下载 $URL"
+  if curl -fsSL --connect-timeout 10 --max-time 300 -o ts.tgz "$URL" 2>/dev/null; then
+    echo "  单流成功"
   else
-    echo "单流失败，转 32 路分段"
+    echo "  单流转 32 路分段"
     SIZE=$(curl -fsSLI "$URL" | grep -i '^content-length:' | tail -1 | tr -d '\r' | awk '{print $2}')
+    echo "  大小 $SIZE"
     CHUNK=$(( (SIZE+31)/32 )); rm -f pt_*.bin
     for i in $(seq 0 31); do
       a=$((i*CHUNK)); b=$((a+CHUNK-1)); [ $b -ge $SIZE ] && b=$((SIZE-1))
@@ -35,29 +43,55 @@ if [ ! -x "$DIR/tailscale" ]; then
     cat $(for i in $(seq 0 31); do echo pt_$i.bin; done) > ts.tgz
     rm -f pt_*.bin
   fi
-  tar xzf ts.tgz
+  tar xzf ts.tgz 2>/dev/null || { echo "  [FATAL] 解压失败"; exit 1; }
 fi
-[ -x "$DIR/tailscale" ] && echo "  tailscale OK: $($DIR/tailscale version | head -1)" || { echo "  [FATAL] 安装失败"; exit 1; }
+[ -x "$DIR/tailscale" ] || { echo "  [FATAL] tailscale 不存在"; exit 1; }
+echo "  OK $(($DIR/tailscale version 2>/dev/null | head -1))"
 
 echo ""
-echo "════ 2. 起 daemon ════"
-pkill -f tailscaled; sleep 2
+echo "════════ 2. 起 daemon ════════"
+pkill -f tailscaled 2>/dev/null; sleep 2
 cd $DIR
 nohup ./tailscaled --tun=userspace-networking \
   --state=$W/ts/tailscaled.state \
   --socket=$S \
   --socks5-server=localhost:1055 > $W/ts/tsd.log 2>&1 &
 sleep 8
-pgrep -a tailscaled || { echo "  [FATAL] daemon 没起"; tail -20 $W/ts/tsd.log; exit 1; }
+if pgrep -f tailscaled >/dev/null; then
+  echo "  daemon 运行中 pid=$(pgrep -f tailscaled | head -1)"
+else
+  echo "  [FATAL] daemon 没起"; tail -20 $W/ts/tsd.log; exit 1
+fi
 
 echo ""
-echo "════ 3. 登录（下面会出现链接，点开确认）════"
-# 注意：不加 --ssh。非 root 上它返回 Success 但服务不启动，会白折腾 40 分钟。
+echo "════════ 3. 登录（后台，不阻塞）════════"
 cd $DIR
-timeout 300 ./tailscale --socket=$S up --hostname=tiny-zh-16g || true
+# 不加 --ssh：非 root 返回 Success 但服务不启动，昨天白折腾 40 分钟
+nohup ./tailscale --socket=$S up --hostname=tiny-zh-16g > $W/ts/up.log 2>&1 &
+echo "  等待登录 URL…"
+URL=""
+for i in $(seq 1 20); do
+  sleep 3
+  URL=$(grep -oE 'https://login\.tailscale\.com/a/[A-Za-z0-9]+' $W/ts/up.log 2>/dev/null | head -1)
+  [ -n "$URL" ] && break
+  grep -q "Success" $W/ts/up.log 2>/dev/null && break
+done
+
+if [ -n "$URL" ]; then
+  echo ""
+  echo "  ┌────────────────────────────────────────────────────┐"
+  echo "  │  请点开下面链接，用 SKL-666666@ 账号确认：          │"
+  echo "  └────────────────────────────────────────────────────┘"
+  echo ""
+  echo "  $URL"
+  echo ""
+else
+  echo "  未拿到 URL（可能已用旧 state 自动登录）"
+  tail -5 $W/ts/up.log 2>/dev/null
+fi
 
 echo ""
-echo "════ 4. 部署 agent ════"
+echo "════════ 4. 部署 agent ════════"
 cd $W
 cat > agent.py <<'PYEOF'
 import json, socket, subprocess, threading
@@ -88,32 +122,60 @@ while True:
     c,_ = s.accept()
     threading.Thread(target=handle, args=(c,), daemon=True).start()
 PYEOF
-pkill -f "python.*agent.py"; sleep 1
+pkill -f "python3 agent.py" 2>/dev/null; sleep 1
 nohup python3 agent.py > agent.log 2>&1 &
 sleep 3
 cat agent.log
 
 echo ""
-echo "════ 5. 自检 ════"
+echo "════════ 5. agent 自检 ════════"
 python3 - <<'PY'
 import json, socket
 try:
     s = socket.create_connection(("127.0.0.1", 2222), 10)
     f = s.makefile("rwb")
     f.write((json.dumps({"cmd": "whoami; pwd"}) + "\n").encode()); f.flush()
-    print("  agent 自检:", json.loads(f.readline().decode())["out"].replace("\n"," / "))
+    print("  OK:", json.loads(f.readline().decode())["out"].replace("\n"," / "))
 except Exception as e:
-    print("  agent 自检失败:", e)
+    print("  FAIL:", e)
 PY
 
 echo ""
-echo "════ 6. 我的 IP ════"
-cd $DIR && ./tailscale --socket=$S ip -4
+echo "════════ 6. 等待节点上线（最多 180 秒）════════"
+cd $DIR
+ONLINE=""
+for i in $(seq 1 60); do
+  sleep 3
+  if ./tailscale --socket=$S status 2>/dev/null | grep -q "tiny-zh-16g"; then
+    IP=$(./tailscale --socket=$S ip -4 2>/dev/null | head -1)
+    if [ -n "$IP" ]; then ONLINE="$IP"; break; fi
+  fi
+  printf "."
+done
+echo ""
+
+if [ -n "$ONLINE" ]; then
+  echo "  ✓ 节点已上线"
+  echo ""
+  echo "  ┌──────────────────────────────────┐"
+  echo "  │  我的 IP:  $ONLINE"
+  echo "  └──────────────────────────────────┘"
+else
+  echo "  ⚠ 还未上线 —— 点开上面的链接确认后，再跑下面这行："
+  echo ""
+  echo "  cd $DIR && ./tailscale --socket=$S ip -4"
+fi
 
 echo ""
-echo "════ 7. GPU ════"
+echo "════════ 7. 硬件 ════════"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
-python3 -c "import torch;print('torch',torch.__version__,'cap',torch.cuda.get_device_capability())" 2>/dev/null || echo "  torch 未装"
+python3 -c "
+import torch
+print('torch', torch.__version__)
+print('cap', torch.cuda.get_device_capability())
+print('bf16_reported', torch.cuda.is_bf16_supported())
+" 2>/dev/null || echo "  torch 未装（下一步装）"
 
 echo ""
-echo "════ 完成，把上面 100.x.x.x 发给我 ════"
+echo "════════ 完成 ════════"
+echo "把上面的 100.x.x.x 发给我"
