@@ -1,0 +1,36 @@
+set -u
+W=/mnt/workspace/tiny-zh-32m
+cd /opt/tailscale_1.104.7_amd64
+
+echo "════ 1. up.log 完整内容 ════"
+cat $W/logs/up.log 2>/dev/null | head -30
+echo "--- 文件大小: $(stat -c %s $W/logs/up.log 2>/dev/null || echo 无) ---"
+
+echo ""
+echo "════ 2. tailscale status ════"
+./tailscale status 2>&1 | head -10
+
+echo ""
+echo "════ 3. tailscale up 状态 ════"
+./tailscale status --json 2>/dev/null | python3 -c "
+import json,sys
+try:
+    d=json.load(sys.stdin)
+    print('  BackendState:', d.get('BackendState'))
+    print('  AuthURL:', d.get('AuthURL') or '(无)')
+    print('  Self:', (d.get('Self') or {}).get('HostName'), (d.get('Self') or {}).get('TailscaleIPs'))
+except Exception as e:
+    print('  parse fail:', e)
+"
+
+echo ""
+echo "════ 4. daemon 日志尾部 ════"
+tail -25 $W/logs/tsd.log 2>/dev/null
+
+echo ""
+echo "════ 5. 进程状态 ════"
+ps -eo pid,etime,cmd | grep -E "tailscale(d)? " | grep -v grep
+
+echo ""
+echo "════ 6. 有没有残留的 up 进程卡住 ════"
+pgrep -af "tailscale up" || echo "  无"

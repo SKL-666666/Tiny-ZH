@@ -1,0 +1,154 @@
+set -u
+# ============================================================
+# 百度 AI Studio 一键接入（昨天验证可行的方案 B）
+#   - 无 root（uid=1000）→ 不能加 --ssh
+#   - tailscale 包从 ModelScope 下载（比 pkgs.tailscale.com 快且稳）
+#   - 起 Python agent 监听 2222，本机走 tailscale 内网直连
+# ============================================================
+W=/home/aistudio/work
+mkdir -p $W/logs $W/ts
+
+echo "════════ 0. 环境 ════════"
+whoami; echo "uid=$(id -u)"; hostname
+
+echo ""
+echo "════════ 1. 拿 tailscale（ModelScope 国内源）════════"
+cd /tmp
+if [ -x /tmp/tsdir/tailscale_1.104.7_amd64/tailscale ]; then
+  echo "  已存在"
+else
+  URL="https://www.modelscope.cn/api/v1/datasets/SKL000000/tiny-zh-32m/repo?Revision=master&FilePath=tools%2Ftailscale_1.104.7_amd64.tgz"
+  curl -fL --max-time 300 -o /tmp/ts.tgz "$URL" 2>&1 | tail -1
+  SZ=$(stat -c %s /tmp/ts.tgz 2>/dev/null || echo 0)
+  echo "  下载 $SZ bytes"
+  if [ "$SZ" -lt 40000000 ]; then
+    echo "  [FATAL] 不完整"; head -c 200 /tmp/ts.tgz; exit 1
+  fi
+  mkdir -p /tmp/tsdir && tar xzf /tmp/ts.tgz -C /tmp/tsdir
+fi
+DIR=/tmp/tsdir/tailscale_1.104.7_amd64
+[ -x "$DIR/tailscale" ] || { echo "[FATAL] 解压失败"; ls /tmp/tsdir; exit 1; }
+echo "  OK $($DIR/tailscale version | head -1)"
+
+echo ""
+echo "════════ 2. 起 daemon（非 root 必须给 state/socket）════════"
+pkill -f tailscaled 2>/dev/null; sleep 2
+cd $DIR
+nohup ./tailscaled --tun=userspace-networking \
+  --state=$W/ts/tailscaled.state \
+  --socket=$W/ts/tailscaled.sock \
+  --socks5-server=localhost:1055 > $W/ts/tsd.log 2>&1 &
+sleep 8
+if pgrep -f tailscaled >/dev/null; then
+  echo "  daemon OK pid=$(pgrep -f tailscaled | head -1)"
+else
+  echo "  [FATAL] daemon 没起"; tail -20 $W/ts/tsd.log; exit 1
+fi
+
+echo ""
+echo "════════ 3. 登录（不加 --ssh！后台跑，不阻塞）════════"
+S=$W/ts/tailscaled.sock
+nohup ./tailscale --socket=$S up --hostname=tiny-zh-gpu > $W/ts/up.log 2>&1 &
+UL=""
+for i in $(seq 1 20); do
+  sleep 3
+  UL=$(grep -oE 'https://login\.tailscale\.com/[a-z]/[A-Za-z0-9]+' $W/ts/up.log 2>/dev/null | head -1)
+  [ -n "$UL" ] && break
+  grep -q "Success" $W/ts/up.log 2>/dev/null && break
+done
+if [ -n "$UL" ]; then
+  echo ""
+  echo "  ┌────────────────────────────────────────────────┐"
+  echo "  │  点开下面链接，用 SKL-666666@ 确认：            │"
+  echo "  └────────────────────────────────────────────────┘"
+  echo ""
+  echo "  $UL"
+  echo ""
+else
+  echo "  未拿到 URL（可能用旧 state 自动登录了），日志："
+  tail -6 $W/ts/up.log 2>/dev/null
+fi
+
+echo ""
+echo "════════ 4. 部署 agent（2222 端口）════════"
+cd $W
+cat > agent.py <<'PYEOF'
+import json, socket, subprocess, threading
+PORT = 2222
+DEFAULT_CWD = "/home/aistudio/work"
+def handle(conn):
+    f = conn.makefile("rwb")
+    while True:
+        line = f.readline()
+        if not line: break
+        try: req = json.loads(line.decode())
+        except Exception: break
+        cmd = req.get("cmd", ""); cwd = req.get("cwd") or DEFAULT_CWD
+        try:
+            p = subprocess.run(["bash","-lc",cmd], cwd=cwd, capture_output=True,
+                               timeout=req.get("timeout",7200))
+            res = {"rc": p.returncode, "out": (p.stdout+p.stderr).decode("utf-8","replace")}
+        except subprocess.TimeoutExpired:
+            res = {"rc":124, "out":"[TIMEOUT]"}
+        except Exception as e:
+            res = {"rc":1, "out":f"{type(e).__name__}: {e}"}
+        f.write((json.dumps(res)+"\n").encode()); f.flush()
+    conn.close()
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("0.0.0.0", PORT)); s.listen(16)
+print(f"[agent] listening {PORT}", flush=True)
+while True:
+    c,_ = s.accept()
+    threading.Thread(target=handle, args=(c,), daemon=True).start()
+PYEOF
+pkill -f "python3 agent.py" 2>/dev/null; sleep 1
+nohup python3 agent.py > agent.log 2>&1 &
+sleep 3
+cat agent.log
+
+echo ""
+echo "════════ 5. 自检 ════════"
+python3 - <<'PY'
+import json, socket
+try:
+    s = socket.create_connection(("127.0.0.1", 2222), 10)
+    f = s.makefile("rwb")
+    f.write((json.dumps({"cmd": "whoami; pwd"}) + "\n").encode()); f.flush()
+    print("  agent OK:", json.loads(f.readline().decode())["out"].replace("\n"," / "))
+except Exception as e:
+    print("  agent FAIL:", e)
+PY
+
+echo ""
+echo "════════ 6. 等上线并出 IP（最多 180 秒）════════"
+cd $DIR
+IP=""
+for i in $(seq 1 60); do
+  sleep 3
+  IP=$(./tailscale --socket=$S ip -4 2>/dev/null | head -1)
+  [ -n "$IP" ] && break
+  printf "."
+done
+echo ""
+if [ -n "$IP" ]; then
+  echo ""
+  echo "  ┌──────────────────────────────────┐"
+  echo "  │  ★ IP:  $IP"
+  echo "  └──────────────────────────────────┘"
+else
+  echo "  未上线。点开链接确认后，再跑："
+  echo "  cd $DIR && ./tailscale --socket=$S ip -4"
+fi
+
+echo ""
+echo "════════ 7. 硬件（决定 bf16 还是 fp16）════════"
+nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
+python3 -c "
+import torch
+print('torch', torch.__version__)
+print('cap', torch.cuda.get_device_capability())
+print('bf16_reported', torch.cuda.is_bf16_supported())
+" 2>&1 | grep -v Warning || echo "  torch 未装"
+
+echo ""
+echo "════════ 完成，把 ★ IP 发我 ════════"

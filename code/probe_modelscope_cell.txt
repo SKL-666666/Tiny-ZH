@@ -1,0 +1,86 @@
+%%bash
+# ============================================================
+# 魔搭 DSW 环境探针（30 秒，不改任何东西）
+# 目的：确认权限、持久卷、GPU、以及昨天的资产还在不在
+# ============================================================
+set -u
+
+echo "════════ 1. 身份与权限 ════════"
+whoami
+echo "uid=$(id -u)"
+echo "home=$HOME"
+hostname
+
+echo ""
+echo "════════ 2. sudo 检查（决定用方案 A 还是 B）════════"
+if sudo -n true 2>/dev/null; then
+  echo "  SUDO_OK  → 可以用 Tailscale SSH（方案 A）"
+else
+  echo "  NO_SUDO  → 走 Python agent（方案 B）"
+fi
+
+echo ""
+echo "════════ 3. 持久卷 /mnt/workspace ════════"
+if [ -d /mnt/workspace ]; then
+  echo "  存在"
+  df -h /mnt/workspace | tail -1
+  echo ""
+  echo "  --- 顶层目录（看昨天的资产还在不在）---"
+  ls -lh --time-style=+%m-%d /mnt/workspace/ 2>/dev/null | head -20
+else
+  echo "  不存在！试试别的候选路径："
+  for d in /root/autodl-tmp /workspace /home/aistudio/work /mnt/data; do
+    [ -d "$d" ] && echo "    存在: $d  $(df -h $d 2>/dev/null | tail -1 | awk '{print $2" 总 "$4" 可用"}')"
+  done
+fi
+
+echo ""
+echo "════════ 4. 找昨天的产物 ════════"
+echo "  搜 tiny-zh 相关目录："
+find /mnt/workspace /root /home -maxdepth 2 -type d -name "*tiny-zh*" 2>/dev/null | head -10
+echo ""
+echo "  搜关键文件（bin/ckpt）："
+find /mnt/workspace -maxdepth 4 \( -name "pretrain_train.bin" -o -name "last.pt" -o -name "tokenizer.json" \) 2>/dev/null | head -10
+
+echo ""
+echo "════════ 5. GPU ════════"
+nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null || echo "  nvidia-smi 不可用"
+
+echo ""
+echo "════════ 6. Python 环境 ════════"
+which python3
+python3 --version
+python3 -c "
+import sys
+print('exe', sys.executable)
+try:
+    import torch
+    print('torch', torch.__version__)
+    print('cuda_available', torch.cuda.is_available())
+    if torch.cuda.is_available():
+        print('cap', torch.cuda.get_device_capability())
+        print('bf16_reported', torch.cuda.is_bf16_supported())
+        p = torch.cuda.get_device_properties(0)
+        print('gpu', p.name, f'{p.total_memory/1e9:.1f}GB')
+except ImportError:
+    print('torch NOT INSTALLED')
+" 2>&1 | grep -v Warning
+
+echo ""
+echo "════════ 7. 已装的关键包 ════════"
+python3 -c "
+for m in ('tokenizers','numpy','pyarrow','gguf','modelscope','llama_cpp'):
+    try:
+        __import__(m); print(f'  {m}: OK')
+    except ImportError:
+        print(f'  {m}: 缺')
+"
+
+echo ""
+echo "════════ 8. 网络速度（测 ModelScope）════════"
+timeout 15 curl -o /dev/null -s -w "  ModelScope: %{speed_download} B/s\n" \
+  "https://www.modelscope.cn/api/v1/datasets/gongjy/minimind_dataset/repo?Revision=master&FilePath=pretrain_t2t.jsonl" \
+  --max-time 10 --range 0-3000000 2>/dev/null || echo "  测速失败"
+
+echo ""
+echo "════════ 探针完成，把全部输出发给我 ════════"

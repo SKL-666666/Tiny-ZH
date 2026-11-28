@@ -1,0 +1,89 @@
+set -u
+W=/mnt/workspace/tiny-zh-32m
+mkdir -p $W/logs
+cd /opt
+
+echo "════ 1. 从 ModelScope 下载 tailscale（41MB，内网快）════"
+if [ -x /opt/tailscale_1.104.7_amd64/tailscale ]; then
+  echo "  已存在"
+else
+  URL="https://www.modelscope.cn/api/v1/datasets/SKL000000/tiny-zh-32m/repo?Revision=master&FilePath=tools%2Ftailscale_1.104.7_amd64.tgz"
+  curl -fL --max-time 300 -o ts.tgz "$URL" 2>&1 | tail -2
+  echo "  下载大小: $(stat -c %s ts.tgz 2>/dev/null || echo 0) bytes"
+  if [ "$(stat -c %s ts.tgz 2>/dev/null || echo 0)" -lt 40000000 ]; then
+    echo "  [FATAL] 下载不完整"; head -c 300 ts.tgz; exit 1
+  fi
+  tar xzf ts.tgz || { echo "  [FATAL] 解压失败"; exit 1; }
+fi
+[ -x /opt/tailscale_1.104.7_amd64/tailscale ] || { echo "  [FATAL] 不存在"; exit 1; }
+echo "  OK $(/opt/tailscale_1.104.7_amd64/tailscale version | head -1)"
+
+echo ""
+echo "════ 2. 起 daemon（root，标准路径，可开 --ssh）════"
+pkill -f tailscaled 2>/dev/null; sleep 2
+mkdir -p /var/lib/tailscale /var/run/tailscale
+cd /opt/tailscale_1.104.7_amd64
+nohup ./tailscaled --tun=userspace-networking \
+  --state=/var/lib/tailscale/tailscaled.state \
+  --socket=/var/run/tailscale/tailscaled.sock \
+  > $W/logs/tsd.log 2>&1 &
+sleep 8
+if pgrep -f tailscaled >/dev/null; then
+  echo "  daemon OK pid=$(pgrep -f tailscaled|head -1)"
+else
+  echo "  [FATAL] daemon 没起"; tail -20 $W/logs/tsd.log; exit 1
+fi
+
+echo ""
+echo "════ 3. 登录（会打印链接，点开确认）════"
+echo "  先试 60 秒拿 URL…"
+cd /opt/tailscale_1.104.7_amd64
+nohup ./tailscale up --ssh --hostname=tiny-zh-a10 --accept-routes=false \
+  > $W/logs/up.log 2>&1 &
+UL=""
+for i in $(seq 1 20); do
+  sleep 3
+  UL=$(grep -oE 'https://login\.tailscale\.com/[a-z]/[A-Za-z0-9]+' $W/logs/up.log 2>/dev/null | head -1)
+  [ -n "$UL" ] && break
+done
+if [ -n "$UL" ]; then
+  echo ""
+  echo "  ┌────────────────────────────────────────────────┐"
+  echo "  │  点开下面链接，用 SKL-666666@ 确认：            │"
+  echo "  └────────────────────────────────────────────────┘"
+  echo ""
+  echo "  $UL"
+  echo ""
+else
+  echo "  未拿到 URL，日志："
+  tail -10 $W/logs/up.log 2>/dev/null
+fi
+
+echo ""
+echo "════ 4. 等上线并打印 IP（最多 180 秒）════"
+cd /opt/tailscale_1.104.7_amd64
+IP=""
+for i in $(seq 1 60); do
+  sleep 3
+  IP=$(./tailscale ip -4 2>/dev/null | head -1)
+  [ -n "$IP" ] && break
+  printf "."
+done
+echo ""
+if [ -n "$IP" ]; then
+  echo ""
+  echo "  ┌──────────────────────────────────┐"
+  echo "  │  ★ IP:  $IP"
+  echo "  └──────────────────────────────────┘"
+  echo ""
+  echo "  确认 Tailscale SSH 服务状态："
+  ss -tlnp 2>/dev/null | grep -E ":22 " | head -2
+else
+  echo "  未上线。点开链接确认后再跑："
+  echo "  cd /opt/tailscale_1.104.7_amd64 && ./tailscale ip -4"
+fi
+
+echo ""
+echo "════ 5. 硬件 ════"
+nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
+python3 -c "import torch;print('torch',torch.__version__,'cap',torch.cuda.get_device_capability(),'bf16',torch.cuda.is_bf16_supported())"

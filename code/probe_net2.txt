@@ -1,0 +1,54 @@
+set -u
+W=/mnt/workspace/tiny-zh-32m
+
+echo "════ 0. 清掉无用的 tailscale ════"
+pkill -f "tailscale up" 2>/dev/null
+pkill -f tailscaled 2>/dev/null
+sleep 1
+echo "  已停"
+
+echo ""
+echo "════ 1. 本机能否出站到公网常见端口 ════"
+for hp in "baidu.com:80" "baidu.com:443" "www.modelscope.cn:443" "1.1.1.1:53"; do
+  h=${hp%:*}; p=${hp#*:}
+  if timeout 5 bash -c "echo > /dev/tcp/$h/$p" 2>/dev/null; then
+    echo "  ✓ $hp"
+  else
+    echo "  ✗ $hp"
+  fi
+done
+
+echo ""
+echo "════ 2. 有没有公网可达的入口（看是否 NAT）════"
+timeout 10 curl -s --max-time 8 https://ipinfo.io/json 2>/dev/null | head -5 || echo "  ipinfo 不可达"
+echo ""
+echo "  本地出口 IP:"
+timeout 8 curl -s --max-time 6 https://www.modelscope.cn 2>/dev/null >/dev/null && echo "    modelscope 可达"
+ip addr show 2>/dev/null | grep -E "inet " | head -5
+
+echo ""
+echo "════ 3. sshd 配置（决定能否改端口）════"
+grep -E "^Port|^PermitRootLogin|^PasswordAuthentication|^PubkeyAuthentication" /etc/ssh/sshd_config 2>/dev/null
+echo "  --- 现有 authorized_keys ---"
+ls -la /root/.ssh/ 2>/dev/null
+
+echo ""
+echo "════ 4. 关键：魔搭内网有没有代理/网关 ════"
+env | grep -iE "proxy|http_proxy|https_proxy|no_proxy" || echo "  无 proxy 环境变量"
+echo "  --- 路由 ---"
+ip route 2>/dev/null | head -5
+echo "  --- DNS ---"
+cat /etc/resolv.conf 2>/dev/null | head -5
+
+echo ""
+echo "════ 5. 检查是否已有 pip 配置的镜像（说明如何绕过）════"
+cat /etc/pip.conf 2>/dev/null || cat ~/.pip/pip.conf 2>/dev/null || echo "  无 pip.conf"
+pip config list 2>/dev/null
+
+echo ""
+echo "════ 6. 测试能否连到本机电脑（反向隧道可行性）════"
+echo "  需要你本机的公网 IP 或 tailscale IP"
+echo "  你的本机 tailscale IP 是 100.86.70.96（但容器连不到 tailscale 网络）"
+
+echo ""
+echo "════ 探测完成 ════════"

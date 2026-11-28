@@ -1,0 +1,60 @@
+%%bash
+# ============================================================
+# 魔搭连通性探针：找出哪个源能下 tailscale
+# 同时检查是否已有原生 SSH
+# ============================================================
+set -u
+
+echo "════════ 0. 清理刚才的残留 ════════"
+pkill -f "curl.*tailscale" 2>/dev/null
+pkill -f tailscaled 2>/dev/null
+sleep 1
+echo "  已清理"
+
+echo ""
+echo "════════ 1. 检查是否已有原生 SSH ════════"
+which sshd 2>/dev/null && echo "  sshd 已装" || echo "  sshd 未装"
+ss -tlnp 2>/dev/null | grep -E ":22 " && echo "  22 端口在监听" || echo "  22 端口未监听"
+ls /etc/ssh/ 2>/dev/null | head -5
+
+echo ""
+echo "════════ 2. 测各下载源的连通性（各 8 秒超时）════════"
+test_url() {
+  local name="$1" url="$2"
+  local r
+  r=$(timeout 8 curl -o /dev/null -s -w "%{http_code}" --max-time 6 -I "$url" 2>/dev/null)
+  if [ -n "$r" ] && [ "$r" != "000" ]; then
+    echo "  ✓ $name  HTTP $r"
+  else
+    echo "  ✗ $name  不可达"
+  fi
+}
+
+test_url "pkgs.tailscale.com"   "https://pkgs.tailscale.com/stable/"
+test_url "github.com"           "https://github.com/"
+test_url "objects.githubusercontent" "https://objects.githubusercontent.com/"
+test_url "raw.githubusercontent" "https://raw.githubusercontent.com/"
+test_url "ghproxy.net"          "https://ghproxy.net/"
+test_url "mirror.ghproxy.com"   "https://mirror.ghproxy.com/"
+test_url "pypi.tuna"            "https://pypi.tuna.tsinghua.edu.cn/simple/"
+test_url "modelscope"           "https://www.modelscope.cn/"
+test_url "hf-mirror"            "https://hf-mirror.com/"
+
+echo ""
+echo "════════ 3. pip 能装 tailscale 吗（有 python 包）════════"
+timeout 10 pip index versions tailscale 2>&1 | head -3 || echo "  查询失败"
+
+echo ""
+echo "════════ 4. 有没有现成的穿透工具 ════════"
+for t in frpc nps ngrok cloudflared sshd; do
+  p=$(command -v $t 2>/dev/null)
+  echo "  $t: ${p:-未装}"
+done
+
+echo ""
+echo "════════ 5. 出站能力（能不能连外网）════════"
+timeout 10 curl -o /dev/null -s -w "  baidu: %{http_code} %{time_total}s\n" --max-time 8 https://www.baidu.com 2>/dev/null || echo "  baidu 失败"
+timeout 10 curl -o /dev/null -s -w "  modelscope: %{http_code} %{time_total}s\n" --max-time 8 https://www.modelscope.cn 2>/dev/null || echo "  modelscope 失败"
+
+echo ""
+echo "════════ 探针完成 ════════"

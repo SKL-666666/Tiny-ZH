@@ -1,0 +1,38 @@
+%%bash
+# 核对已有资产是不是 v2-32M 的（33.37M / 14.49亿 token）
+set -u
+
+echo "════════ 关键：确认 bin 和 ckpt 的归属 ════════"
+for d in /mnt/workspace/tiny-zh /mnt/workspace/tiny-zh-64m /mnt/workspace/tiny-zh-80m; do
+  echo ""
+  echo "─── $d ───"
+  [ -d "$d" ] || { echo "  不存在"; continue; }
+  echo "  meta:"; cat $d/bin/pretrain_meta.json 2>/dev/null | head -8 | sed 's/^/    /'
+  echo "  ckpt:"
+  ls -lh --time-style=+%m-%d_%H:%M $d/out/pretrain/*.pt 2>/dev/null | sed 's/^/    /' | head -6
+  echo "  config (参数量线索):"
+  grep -E "hidden_size|num_layers|intermediate_size|vocab_size" $d/code/config.py 2>/dev/null | head -4 | sed 's/^/    /'
+done
+
+echo ""
+echo "════════ 昨天上传到 ModelScope 的 v2 资产 ════════"
+echo "  本地有没有 v2-32M 的痕迹（seq_len 768 / hidden 512 / 9层）"
+find /mnt/workspace -maxdepth 3 -name "*.py" -path "*32*" 2>/dev/null | head -5
+grep -l "hidden_size.*512" /mnt/workspace/*/code/config.py 2>/dev/null
+
+echo ""
+echo "════════ 精确容量（决定够不够 8h 训练）════════"
+echo "  /mnt/workspace 可用: 977T"
+
+echo ""
+echo "════════ 昨天 v2 的 core 文件在不在 ════════"
+for f in \
+  /mnt/workspace/tiny-zh-32m/bin/pretrain_train.bin \
+  /mnt/workspace/tiny-zh-v2/bin/pretrain_train.bin \
+  /mnt/workspace/tz/bin/pretrain_train.bin ; do
+  [ -f "$f" ] && echo "  ✓ $f  $(du -h $f|cut -f1)"
+done
+echo "  （如果都不在，就用 ModelScope 上的）"
+
+echo ""
+echo "════════ 探针结束 ════════"
