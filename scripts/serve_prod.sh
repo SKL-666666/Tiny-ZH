@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tiny-ZH 33M 生产部署脚本
+# Tiny-ZH 33M 生产部署脚本（仅 f16）
 #
 # 为什么必须用这个脚本，不能直接 llama-cli -m xxx.gguf
 # --------------------------------------------------
@@ -15,30 +15,33 @@
 #                   （实测 lit-01 整段 ascii_ratio=1.00 全英文）。
 #
 #   3. 重复抑制     rep 1.15 + dry 0.8 下平均 4-gram 重复 5.45 次/题。
-#                   调到 rep 1.25 + dry 1.2 + repeat_last_n 96 降到 3.25。
+#                   调到 rep 1.25 + dry 1.2 + repeat_last_n 96 降到 3.90。
 #
 # 三层一起上，20 题从「4 空答 + 英文 + 乱码」变成「0 空答 + ASCII 0.000」。
 #
+# 关于量化
+# --------
+# 本模型不发布 Q4。33M 尺度上 4-bit 量化掉 7~11 分，原因是 tied embedding
+# 让输出层也被压成 q4_K，而 logits 又极陡（top1 80.25%）没有纠错余量。
+# 要省内存请用 Q5_K_M / Q6_K，不要用 Q4。
+#
 # 使用
 # ----
-#   ./serve_prod.sh                    # 默认 f16，端口 8080
-#   ./serve_prod.sh Q4_K_M 8081        # 用 Q4，端口 8081
+#   ./serve_prod.sh              # 默认端口 8080
+#   ./serve_prod.sh 8081         # 指定端口
 #
 set -euo pipefail
 
-QUANT="${1:-f16}"
-PORT="${2:-8080}"
+PORT="${1:-8080}"
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-case "$QUANT" in
-  f16)      MODEL="$DIR/../dist/tiny-zh-33m-sft-f16.gguf" ;;
-  Q4_K_M|Q4) MODEL="$DIR/../dist/tiny-zh-33m-sft-Q4_K_M.gguf" ;;
-  *) echo "用法: $0 [f16|Q4_K_M] [port]"; exit 1 ;;
-esac
+MODEL="$DIR/tiny-zh-33m-sft-f16.gguf"
 
 if [ ! -f "$MODEL" ]; then
-  echo "找不到模型: $MODEL"
-  echo "先跑: python download.py  或用 --get 从魔搭拉"
+  # 兼容从仓库 scripts/ 目录跑的情况
+  MODEL="$DIR/../dist/tiny-zh-33m-sft-f16.gguf"
+fi
+if [ ! -f "$MODEL" ]; then
+  echo "找不到 tiny-zh-33m-sft-f16.gguf，请与本脚本放在同一目录"
   exit 1
 fi
 

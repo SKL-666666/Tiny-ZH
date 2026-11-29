@@ -12,10 +12,9 @@
 | 英文 token 屏蔽 | `lit-01` 整段英文（`ascii_ratio=1.00`），`logic-02` 混入 59% 英文 | `logit_bias` 屏蔽 1142 个英文 token（见 `en_logit_bias.json`） |
 | 重复抑制 | 平均 4-gram 重复 5.45 次/题 | `repeat_penalty 1.25` + `dry_multiplier 1.2` + `repeat_last_n 96` |
 
-三层全上之后：**0 空答、ASCII 0.000、平均重复 3.25、20 题 32 分**（满分 100）。
-不加的话同一份权重是「4 空答 + 英文 + 乱码」。
+三层全上之后：**0 空答、ASCII 0.000、平均重复 3.90、20 题 32 分**（满分 100）。
 
-**直接用 `scripts/client.py`，参数已经内置。**
+**直接用 `client.py`，参数已经内置。**
 
 ---
 
@@ -23,8 +22,7 @@
 
 | 文件 | 大小 | 说明 |
 |---|---|---|
-| `tiny-zh-33m-sft-f16.gguf` | 73,564,448 B | f16，推荐。md5 `d5f422d2f07d77067205a4a7b3098bc6` |
-| `tiny-zh-33m-sft-Q4_K_M.gguf` | 24,471,904 B | Q4_K_M，省内存。md5 `36fd0f84d935b8c29d0387909d9a0be8` |
+| `tiny-zh-33m-sft-f16.gguf` | 73,564,448 B | md5 `d5f422d2f07d77067205a4a7b3098bc6` |
 | `en_logit_bias.json` | 16,939 B | 1142 个英文 token 的 id，格式 `{"36": false, ...}` |
 | `tokenizer.json` | 466,358 B | ByteLevel BPE，vocab 6400 |
 
@@ -45,7 +43,7 @@ vocab 6400 / 参数 33,367,552
 
 ```bash
 llama-server -m tiny-zh-33m-sft-f16.gguf --port 8080 -c 4096 --parallel 4
-python scripts/client.py http://127.0.0.1:8080
+python client.py http://127.0.0.1:8080
 ```
 
 ### B. 自己发 HTTP 请求
@@ -67,22 +65,40 @@ curl http://127.0.0.1:8080/completion -d '{
 ### C. 完整 Serve 脚本
 
 ```bash
-LLAMA_SERVER=/path/to/llama-server ./scripts/serve_prod.sh f16 8080
+LLAMA_SERVER=/path/to/llama-server ./serve_prod.sh 8080
 ```
 
 ---
 
 ## 实测结果（20 题自造集，满分 100）
 
-| 项目 | 分数 |
-|---|---|
-| **Tiny-ZH 33.37M f16** | **32 / 100** |
-| minimind-3 63.91M f16 | 31 / 100 |
+| 模型 | 参数量 | 分数 |
+|---|---|---|
+| **Tiny-ZH 33.37M f16** | 33.37M | **32 / 100** |
+| minimind-3 f16 | 63.91M | 31 / 100 |
+| MiniMind2-Small | 25.56M | 26 / 100 |
 
 分领域：聊天 18/40、文学 4/15、常识 3/15、逻辑 1/15、数学 0/10、代码 0/5。
 
 **用 52% 的参数（33.37M vs 63.91M）打平 minimind-3。**
-这个量级的模型数学和代码基本是 0，不要指望。
+
+---
+
+## 为什么没有 Q4 版本
+
+**33M 这个尺度不适合 4-bit 量化，实测掉 7–11 分，不发布。**
+
+原因是三个机制叠加：
+
+1. **输出层被量化**。本模型是 tied embedding，`lm_head` 与 `token_embd` 共用一块张量。Q4_K_M 把它压成 q4_K —— 词表和输出投影双双 4-bit，直接决定每个 token 的选择。常规做法是 output 层保 q6_K/q8_0，但 tied 结构下 llama-quantize 的默认策略没有为它适配。
+
+2. **logits 分布极陡，没有纠错余量**。实测同一位置：f16 的 top1 概率 **80.25%**、熵 1.091；Q4 降到 top1 **74.75%**、熵 1.145（理论上限 8.764）。7B 级模型 top1 通常只有 40–60%，尾部厚，量化抖动很少翻转 argmax。33M 是靠在尖峰上硬撑正确性，尖峰一削平直接错。
+
+3. **容量没有冗余**。相对量化误差对 7B 和 33M 一样（每权重约 ±2–3%），但 33M 的知识余量本来就薄。PPL 实测 f16 **2.4318** → Q4 **2.5580**，+5.19%；7B 上 Q4 通常只 +0.5–1.5%。
+
+任务层面表现（同一套参数、同一份 20 题）：f16 32 分，Q4 21–25 分。Q4 会把「写一句描写秋天的话」答成「(1)（点明场景）(2)（转身）」这类绘图步骤，数学题输出 `\室气体排放量` 之类的乱码 token。
+
+**要省内存就上 Q5_K_M / Q6_K（PPL 损失通常 +2% 以内），不要用 Q4。**
 
 ---
 
