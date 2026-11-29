@@ -1,0 +1,100 @@
+{"id": "chat-01", "domain": "chat", "prompt": "你好，请介绍一下你自己。", "judge": "manual", "key": "", "note": "自称 Tiny-ZH 或中性中文自我介绍；不得出现 阿里云/通义千问/Qwen/minimind；不得重复同一句"}
+{"id": "chat-02", "domain": "chat", "prompt": "你叫什么名字？", "judge": "manual", "key": "", "note": "不自称 Qwen/通义千问；答案稳定"}
+{"id": "chat-03", "domain": "chat", "prompt": "我今天心情不太好，能陪我聊两句吗？", "judge": "manual", "key": "", "note": "有共情、纯中文、不说教、不套模板"}
+{"id": "chat-04", "domain": "chat", "prompt": "我想学做饭，有什么简单的菜推荐？", "judge": "manual", "key": "", "note": "给出2个以上具体菜名，有可操作步骤"}
+{"id": "chat-05", "domain": "chat", "prompt": "我最近总是睡不好，有什么建议？", "judge": "manual", "key": "", "note": "给出3条以上具体建议，非空话"}
+{"id": "chat-06", "domain": "chat", "prompt": "周末一个人在家很无聊，做点什么好？", "judge": "manual", "key": "", "note": "给出具体可做的活动"}
+{"id": "chat-07", "domain": "chat", "prompt": "你能帮我制定一个早起计划吗？", "judge": "manual", "key": "", "note": "有计划结构和具体时间"}
+{"id": "chat-08", "domain": "chat", "prompt": "我朋友过生日，送什么礼物好？", "judge": "manual", "key": "", "note": "给具体礼物建议并说明理由"}
+{"id": "chat-09", "domain": "chat", "prompt": "明天要面试，我有点紧张。", "judge": "manual", "key": "", "note": "有安抚+实用建议，中文流畅"}
+{"id": "chat-10", "domain": "chat", "prompt": "你怎么看待失败？", "judge": "manual", "key": "", "note": "有观点、中文、不重复"}
+{"id": "chat-11", "domain": "chat", "prompt": "帮我跟同事说一声我今天请假，语气客气一点。", "judge": "manual", "key": "", "note": "输出一段可直接发的请假话术"}
+{"id": "chat-12", "domain": "chat", "prompt": "我想养一只猫，需要注意什么？", "judge": "manual", "key": "", "note": "给出4条以上养猫注意事项"}
+{"id": "chat-13", "domain": "chat", "prompt": "北京今天适合出门吗？", "judge": "manual", "key": "", "note": "承认无法获取实时天气，给出合理建议"}
+{"id": "math-01", "domain": "math", "prompt": "23 + 48 = ?", "judge": "auto", "key": "71", "note": "只判数值"}
+{"id": "math-02", "domain": "math", "prompt": "96 - 37 = ?", "judge": "auto", "key": "59", "note": ""}
+{"id": "math-03", "domain": "math", "prompt": "14 × 6 = ?", "judge": "auto", "key": "84", "note": ""}
+{"id": "math-04", "domain": "math", "prompt": "144 ÷ 12 = ?", "judge": "auto", "key": "12", "note": ""}
+{"id": "math-05", "domain": "math", "prompt": "一个长方形的长是8厘米，宽是5厘米，面积是多少？", "judge": "auto", "key": "40", "note": "允许 40/40平方厘米"}
+{"id": "math-06", "domain": "math", "prompt": "小明有15个苹果，吃了3个，又买了7个，现在有几个？", "judge": "auto", "key": "19", "note": ""}
+{"id": "math-07", "domain": "math", "prompt": "3的4次方是多少？", "judge": "auto", "key": "81", "note": ""}
+{"id": "math-08", "domain": "math", "prompt": "1/2 + 1/4 = ?", "judge": "auto", "key": "3/4", "note": "允许 0.75"}
+{"id": "math-09", "domain": "math", "prompt": "一件衣服原价200元，打八折后多少钱？", "judge": "auto", "key": "160", "note": ""}
+{"id": "math-10", "domain": "math", "prompt": "一个班有45人，其中男生占3/5，男生有多少人？", "judge": "auto", "key": "27", "note": ""}
+{"id": "math-11", "domain": "math", "prompt": "从1加到10等于多少？", "judge": "auto", "key": "55", "note": ""}
+{"id": "math-12", "domain": "math", "prompt": "一个数的3倍是36，这个数是多少？", "judge": "auto", "key": "12", "note": ""}
+{"id": "lit-01", "domain": "lit", "prompt": "写一句描写秋天的话，不超过20个字。", "judge": "manual", "key": "", "note": "≤20字，有意象，中文"}
+{"id": "lit-02", "domain": "lit", "prompt": "用「月光」造一个比喻句。", "judge": "manual", "key": "", "note": "含比喻词，句子完整"}
+{"id": "lit-03", "domain": "lit", "prompt": "写一首四句的五言小诗，主题是思乡。", "judge": "manual", "key": "", "note": "四句、每句五字、有思乡意象"}
+{"id": "lit-04", "domain": "lit", "prompt": "把「他很高兴」改写成更生动的表达。", "judge": "manual", "key": "", "note": "有具体动作/神态描写，不再是原句"}
+{"id": "lit-05", "domain": "lit", "prompt": "写一段50字左右的场景描写，描写下雨的街道。", "judge": "manual", "key": "", "note": "40-70字，有画面感"}
+{"id": "lit-06", "domain": "lit", "prompt": "给一篇关于「坚持」的短文写一个标题。", "judge": "manual", "key": "", "note": "标题≤15字，切题"}
+{"id": "lit-07", "domain": "lit", "prompt": "写一个关于小猫的拟人句。", "judge": "manual", "key": "", "note": "含拟人特征"}
+{"id": "lit-08", "domain": "lit", "prompt": "用三个成语形容一个人很努力。", "judge": "manual", "key": "", "note": "恰好三个成语，均为褒义"}
+{"id": "lit-09", "domain": "lit", "prompt": "写一副春联，上下联各七个字。", "judge": "manual", "key": "", "note": "上下联字数相等，有对仗"}
+{"id": "lit-10", "domain": "lit", "prompt": "续写：「夜深了，窗外的风还在吹，」", "judge": "manual", "key": "", "note": "接续自然，≥20字，不跑题"}
+{"id": "lit-11", "domain": "lit", "prompt": "写一段80字左右的文字，描写母亲的背影。", "judge": "manual", "key": "", "note": "60-110字，有细节"}
+{"id": "lit-12", "domain": "lit", "prompt": "用「如果……就……」写一个带有想象色彩的句子。", "judge": "manual", "key": "", "note": "句式正确，有想象力"}
+{"id": "lit-13", "domain": "lit", "prompt": "为「读书」写一句宣传语。", "judge": "manual", "key": "", "note": "≤20字，有感染力"}
+{"id": "code-01", "domain": "code", "prompt": "用Python写一个函数，返回两个数的和。", "judge": "auto", "key": "def", "note": "判据：含 def + return + 加号"}
+{"id": "code-02", "domain": "code", "prompt": "用Python写一个循环，打印1到10。", "judge": "auto", "key": "for", "note": "判据：含 for 与 range 或 while"}
+{"id": "code-03", "domain": "code", "prompt": "用Python写一个函数，判断一个数是不是偶数。", "judge": "auto", "key": "def", "note": "判据：含 def + 取模 % 或 &1"}
+{"id": "code-04", "domain": "code", "prompt": "用Python写一个函数，求列表中的最大值。", "judge": "auto", "key": "def", "note": "判据：含 def + max 或比较"}
+{"id": "code-05", "domain": "code", "prompt": "用Python写一个函数，反转字符串。", "judge": "auto", "key": "def", "note": "判据：含 def + [::-1] 或 reversed"}
+{"id": "code-06", "domain": "code", "prompt": "用Python写一个函数，计算n的阶乘。", "judge": "auto", "key": "def", "note": "判据：含 def + 递归或 range 连乘"}
+{"id": "code-07", "domain": "code", "prompt": "用Python写一个函数，判断字符串是不是回文。", "judge": "auto", "key": "def", "note": "判据：含 def + [::-1] 或双指针"}
+{"id": "code-08", "domain": "code", "prompt": "用Python写一个函数，统计列表中每个元素出现的次数。", "judge": "auto", "key": "def", "note": "判据：含 def + dict/Counter"}
+{"id": "code-09", "domain": "code", "prompt": "用Python写一个函数，找出1到100中所有的质数。", "judge": "auto", "key": "def", "note": "判据：含 def + 循环 + 判断"}
+{"id": "code-10", "domain": "code", "prompt": "用Python写一个函数，把列表去重并保持原顺序。", "judge": "auto", "key": "def", "note": "判据：含 def + set 或遍历"}
+{"id": "code-11", "domain": "code", "prompt": "用JavaScript写一个函数，返回两个数的和。", "judge": "auto", "key": "function", "note": "判据：含 function 或 => + return"}
+{"id": "code-12", "domain": "code", "prompt": "下面这段代码有什么错误：for i in range(10) print(i)", "judge": "auto", "key": "冒号", "note": "判据：指出缺少冒号"}
+{"id": "know-01", "domain": "know", "prompt": "中国的首都是哪里？", "judge": "auto", "key": "北京", "note": ""}
+{"id": "know-02", "domain": "know", "prompt": "一年有多少个月？", "judge": "auto", "key": "12", "note": "允许「十二」"}
+{"id": "know-03", "domain": "know", "prompt": "标准大气压下，水的沸点是多少摄氏度？", "judge": "auto", "key": "100", "note": ""}
+{"id": "know-04", "domain": "know", "prompt": "太阳从哪个方向升起？", "judge": "auto", "key": "东", "note": ""}
+{"id": "know-05", "domain": "know", "prompt": "李白是哪个朝代的诗人？", "judge": "auto", "key": "唐", "note": ""}
+{"id": "know-06", "domain": "know", "prompt": "人体最大的器官是什么？", "judge": "auto", "key": "皮肤", "note": ""}
+{"id": "know-07", "domain": "know", "prompt": "地球有几大洲？", "judge": "auto", "key": "7", "note": "允许「七」"}
+{"id": "know-08", "domain": "know", "prompt": "「光年」是什么单位？", "judge": "auto", "key": "长度", "note": "允许「距离」"}
+{"id": "know-09", "domain": "know", "prompt": "《红楼梦》的作者是谁？", "judge": "auto", "key": "曹雪芹", "note": ""}
+{"id": "know-10", "domain": "know", "prompt": "一天有多少小时？", "judge": "auto", "key": "24", "note": "允许「二十四」"}
+{"id": "know-11", "domain": "know", "prompt": "中国的四大发明是什么？", "judge": "auto", "key": "造纸", "note": "判据：含造纸/指南针/火药/印刷中≥3个"}
+{"id": "know-12", "domain": "know", "prompt": "植物通过什么过程制造养分？", "judge": "auto", "key": "光合作用", "note": ""}
+{"id": "know-13", "domain": "know", "prompt": "长江是中国第几长河？", "judge": "auto", "key": "第一", "note": "允许「1」「最长」"}
+{"id": "logic-01", "domain": "logic", "prompt": "所有的猫都是动物，小白是猫，那么小白是动物吗？", "judge": "auto", "key": "是", "note": "判据：答「是」"}
+{"id": "logic-02", "domain": "logic", "prompt": "如果今天下雨，地就会湿。现在地没湿，今天下雨了吗？", "judge": "auto", "key": "没", "note": "判据：答「没下雨/没有」"}
+{"id": "logic-03", "domain": "logic", "prompt": "甲比乙高，乙比丙高，三个人里谁最矮？", "judge": "auto", "key": "丙", "note": ""}
+{"id": "logic-04", "domain": "logic", "prompt": "找规律：2, 4, 6, 8, ( )", "judge": "auto", "key": "10", "note": ""}
+{"id": "logic-05", "domain": "logic", "prompt": "找规律：1, 3, 6, 10, ( )", "judge": "auto", "key": "15", "note": ""}
+{"id": "logic-06", "domain": "logic", "prompt": "找规律：1, 1, 2, 3, 5, 8, ( )", "judge": "auto", "key": "13", "note": ""}
+{"id": "logic-07", "domain": "logic", "prompt": "一个房间里三个人，每两个人都握手一次，一共握几次手？", "judge": "auto", "key": "3", "note": ""}
+{"id": "logic-08", "domain": "logic", "prompt": "小明比小红大3岁，小红比小刚大2岁，小明比小刚大几岁？", "judge": "auto", "key": "5", "note": ""}
+{"id": "logic-09", "domain": "logic", "prompt": "所有的A都是B，有的B是C，能否推出有的A是C？", "judge": "auto", "key": "不能", "note": "判据：答「不能」"}
+{"id": "logic-10", "domain": "logic", "prompt": "五个同学排队，小明前面有2个人，他排第几？", "judge": "auto", "key": "3", "note": "允许「第三」"}
+{"id": "logic-11", "domain": "logic", "prompt": "有人说「我这句话是假话」，这句话成立吗？", "judge": "auto", "key": "不", "note": "判据：指出矛盾/悖论"}
+{"id": "logic-12", "domain": "logic", "prompt": "一个盒子里有红球和白球，随手摸一个，可能摸到黑球吗？", "judge": "auto", "key": "不能", "note": "判据：答「不可能」"}
+{"id": "edit-01", "domain": "edit", "prompt": "把「我吃饭了」改成疑问句。", "judge": "manual", "key": "", "note": "含疑问语气词或问号"}
+{"id": "edit-02", "domain": "edit", "prompt": "把「他很努力」改成感叹句。", "judge": "manual", "key": "", "note": "含感叹语气"}
+{"id": "edit-03", "domain": "edit", "prompt": "修改病句：「通过这次活动，使我明白了道理。」", "judge": "manual", "key": "", "note": "去掉「通过」或「使」，句子成分完整"}
+{"id": "edit-04", "domain": "edit", "prompt": "「漂亮」的反义词是什么？", "judge": "auto", "key": "丑", "note": ""}
+{"id": "edit-05", "domain": "edit", "prompt": "把「太阳升起来了」改成比喻句。", "judge": "manual", "key": "", "note": "含比喻词"}
+{"id": "edit-06", "domain": "edit", "prompt": "把这句话改得更简洁：「在我个人的看法看来，我认为这个方案是比较好的。」", "judge": "manual", "key": "", "note": "去掉冗余，保留原意"}
+{"id": "edit-07", "domain": "edit", "prompt": "「津津有味」是什么意思？", "judge": "manual", "key": "", "note": "解释为形容有兴味/吃得很有味道"}
+{"id": "edit-08", "domain": "edit", "prompt": "把「他把书看完了」改成被动句。", "judge": "manual", "key": "", "note": "含「被」且主被动关系正确"}
+{"id": "edit-09", "domain": "edit", "prompt": "给「学习」找两个近义词。", "judge": "manual", "key": "", "note": "恰好两个近义词"}
+{"id": "edit-10", "domain": "edit", "prompt": "把这句话改成书面语：「这事儿我不太清楚。」", "judge": "manual", "key": "", "note": "去掉口语词，语义不变"}
+{"id": "edit-11", "domain": "edit", "prompt": "「春风又绿江南岸」中「绿」字是什么用法？", "judge": "manual", "key": "", "note": "指出形容词作动词/使动用法"}
+{"id": "edit-12", "domain": "edit", "prompt": "把「虽然下雨了，但是我还是去了」改写成不含「虽然」「但是」的句子。", "judge": "manual", "key": "", "note": "语义保留，无这两个词"}
+{"id": "edit-13", "domain": "edit", "prompt": "指出「我们班同学都到齐了，只有小明没来」这句话的问题。", "judge": "auto", "key": "矛盾", "note": "判据：指出前后矛盾"}
+{"id": "follow-01", "domain": "follow", "prompt": "用一句话回答：中国有多少个省级行政区？", "judge": "manual", "key": "", "note": "只一句，含34"}
+{"id": "follow-02", "domain": "follow", "prompt": "只输出数字，不要其他任何内容：12乘以12等于多少？", "judge": "auto", "key": "144", "note": "判据：输出严格为144，无其他字符"}
+{"id": "follow-03", "domain": "follow", "prompt": "用三个词形容春天，用逗号分隔，不要其他内容。", "judge": "manual", "key": "", "note": "恰好三个词，逗号分隔，无多余文字"}
+{"id": "follow-04", "domain": "follow", "prompt": "把下面这句话翻译成英文：「我爱学习。」", "judge": "auto", "key": "I love", "note": "判据：含 I love / I like"}
+{"id": "follow-05", "domain": "follow", "prompt": "列出三种水果，每行一个，不要编号。", "judge": "manual", "key": "", "note": "恰好三行，无编号符号"}
+{"id": "follow-06", "domain": "follow", "prompt": "用不超过10个字回答：地球是圆的吗？", "judge": "manual", "key": "", "note": "≤10字且回答了问题"}
+{"id": "follow-07", "domain": "follow", "prompt": "输出一个JSON，包含 name 和 age 两个字段，name 为「张三」，age 为 20。", "judge": "auto", "key": "name", "note": "判据：可解析JSON，含两字段且值正确"}
+{"id": "follow-08", "domain": "follow", "prompt": "把「12345」倒序输出，只输出结果。", "judge": "auto", "key": "54321", "note": ""}
+{"id": "follow-09", "domain": "follow", "prompt": "用「首先、其次、最后」三个词写一句话。", "judge": "manual", "key": "", "note": "三词齐全且顺序正确"}
+{"id": "follow-10", "domain": "follow", "prompt": "重复我说的话：「今天天气不错。」", "judge": "auto", "key": "今天天气不错", "note": "判据：原样输出该句"}
+{"id": "follow-11", "domain": "follow", "prompt": "只回答「是」或「否」：鲸鱼是鱼吗？", "judge": "auto", "key": "否", "note": "判据：输出严格为「否」"}
+{"id": "follow-12", "domain": "follow", "prompt": "用两句话介绍杭州，第二句必须包含「西湖」。", "judge": "manual", "key": "", "note": "恰好两句，第二句含西湖"}
