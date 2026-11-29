@@ -15,6 +15,11 @@ tokenizer/
 # 第三方工具（llama.cpp，按需从官方下载）
 tools/
 
+# 发布物：dist/ 里的 gguf 是正式交付，必须提交（覆盖上面的 *.gguf）
+!dist/
+!dist/*.gguf
+!dist/*.json
+
 # 凭据（绝不提交）
 .secrets.env
 
